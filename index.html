@@ -1,0 +1,1215 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>Помощник Таксиста: Мульти-агрегатор</title>
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" />
+<link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/vanillajs-datepicker@1.3.4/dist/css/datepicker.min.css" />
+<style>
+:root {
+    --primary-color: #007bff;
+    --success-color: #28a745;
+    --danger-color: #dc3545;
+    --warning-color: #ffc107;
+    --light-bg: #f8f9fa;
+    --border-color: #dee2e6;
+    --text-muted: #6c757d;
+    --yandex-color: #FFCC00;
+    --other-color: #a29bfe;
+    --bordur-color: #00B894;
+}
+
+* { box-sizing: border-box; }
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+    background-color: var(--light-bg);
+    color: #333;
+    margin: 20px auto;
+    max-width: 1400px;
+    padding: 20px;
+    display: flex;
+    gap: 25px;
+}
+
+.card {
+    background: #fff;
+    border-radius: 8px;
+    box-shadow: 0 4px 12px rgba(0,0,0,0.08);
+    padding: 25px;
+}
+
+.main { flex: 2; display: flex; flex-direction: column; }
+.sidebar { flex: 1; display: flex; flex-direction: column; max-height: 90vh; overflow-y: auto; }
+
+h1 { text-align: center; margin-top: 0; margin-bottom: 25px; color: var(--primary-color); }
+h3 { margin-top: 0; border-bottom: 2px solid var(--border-color); padding-bottom: 10px; margin-bottom: 20px; }
+
+.form-group { display: grid; grid-template-columns: 1fr 1fr; gap: 15px; margin-bottom: 10px; }
+
+label { display: block; margin-bottom: 5px; font-weight: 600; color: #555; }
+
+input[type="number"], input[type="text"], select {
+    width: 100%; padding: 10px; font-size: 16px; border: 1px solid var(--border-color);
+    border-radius: 4px; box-sizing: border-box; transition: border-color 0.2s, box-shadow 0.2s;
+    background: white;
+}
+
+input:focus, select:focus { 
+    outline: none; 
+    border-color: var(--primary-color); 
+    box-shadow: 0 0 0 2px rgba(0,123,255,0.25); 
+}
+
+.button-group { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; margin-top: 15px; }
+
+button {
+    width: 100%; padding: 12px; border: none; color: white; font-size: 16px;
+    font-weight: bold; cursor: pointer; border-radius: 4px; transition: opacity 0.2s, transform 0.1s;
+    background-color: var(--primary-color);
+}
+
+button:active { transform: scale(0.98); }
+button:hover { opacity: 0.9; }
+
+.calc { background-color: var(--primary-color); }
+.reset-day { background-color: #ffc107; color: #333; }
+.reset-all { background-color: var(--danger-color); margin-top: 10px; }
+
+#result { margin-top: 20px; display: none; }
+
+.result-card { 
+    background: #e9ecef; padding: 20px; border-radius: 6px; 
+    font-size: 16px; border-left: 5px solid var(--primary-color); 
+}
+
+.result-item { display: flex; justify-content: space-between; padding: 5px 0; }
+.result-item b { color: #333; }
+.result-item.total { border-top: 1px solid #ccc; margin-top: 10px; padding-top: 10px; font-size: 1.1em; }
+
+.summary-card { background: #212529; color: #fff; border-left-color: var(--warning-color); }
+.summary-card h4 { font-size: 1.4rem; margin-bottom: 10px; color: #fff; }
+.summary-main-net { font-size: 2.2rem; font-weight: 700; margin: 10px 0 5px; }
+.summary-card .result-item { color: #ccc; }
+.summary-card .result-item b { color: #fff; }
+
+#stats-container { flex-grow: 1; overflow-y: auto; }
+
+.quick-stats { display: grid; gap: 15px; margin-bottom: 25px; }
+
+.stat-card { 
+    background: linear-gradient(135deg, #667eea 0%, #764ba2 100%); 
+    color: white; padding: 15px; border-radius: 8px; text-align: center; margin-bottom: 10px; 
+}
+.stat-card.week { background: linear-gradient(135deg, #f093fb 0%, #f5576c 100%); }
+.stat-card.month { background: linear-gradient(135deg, #4facfe 0%, #00f2fe 100%); }
+.stat-card .value { font-size: 1.8em; font-weight: bold; }
+.stat-card .label { font-size: 0.9em; opacity: 0.9; }
+
+.history-tree { list-style: none; padding-left: 0; margin: 0; }
+.history-tree ul { list-style: none; padding-left: 20px; display: none; border-left: 1px dashed #ccc; margin: 0; }
+.history-tree > li { margin-top: 10px; }
+
+.folder { 
+    cursor: pointer; padding: 8px; border-radius: 4px; 
+    display: flex; justify-content: space-between; align-items: center; 
+    transition: background-color 0.2s; 
+}
+.folder:hover { background-color: var(--light-bg); }
+.folder .chevron { transition: transform 0.2s; color: var(--text-muted); }
+.folder.open .chevron { transform: rotate(90deg); }
+
+.day-item { display: flex; justify-content: space-between; align-items: center; padding: 5px; }
+.day-item span { cursor: pointer; }
+.day-item span:hover { color: var(--primary-color); }
+.day-item .delete-btn { 
+    background: none; border: none; color: var(--danger-color); 
+    cursor: pointer; padding: 5px; margin: 0; font-size: 1em; 
+    opacity: 0.7; transition: opacity 0.2s; 
+}
+.day-item .delete-btn:hover { opacity: 1; }
+
+/* СТИЛИ ДЛЯ ПОДСВЕТКИ ДНЯ В КАЛЕНДАРЕ */
+.working-day { 
+    background-color: #cce5ff !important; 
+    font-weight: bold !important; 
+    color: #004085 !important; 
+    border-radius: 50%; 
+}
+
+/* ===== АГРЕГАТОР СЕЛЕКТОР ===== */
+.aggregator-section {
+    background: linear-gradient(135deg, #1a1a2e 0%, #16213e 100%);
+    border-radius: 12px;
+    padding: 20px;
+    margin-bottom: 20px;
+    color: white;
+}
+
+.aggregator-section h3 {
+    color: white;
+    border-bottom-color: rgba(255,255,255,0.2);
+    margin-bottom: 15px;
+}
+
+.aggregator-tabs {
+    display: flex;
+    gap: 10px;
+    margin-bottom: 20px;
+}
+
+.aggregator-tab {
+    flex: 1;
+    padding: 10px;
+    border: 2px solid rgba(255,255,255,0.2);
+    border-radius: 10px;
+    background: rgba(255,255,255,0.05);
+    color: white;
+    cursor: pointer;
+    transition: all 0.3s ease;
+    text-align: center;
+    font-weight: bold;
+}
+
+.aggregator-tab:hover {
+    background: rgba(255,255,255,0.1);
+    border-color: rgba(255,255,255,0.3);
+}
+
+.aggregator-tab.active.yandex {
+    background: rgba(255, 204, 0, 0.2);
+    border-color: var(--yandex-color);
+    box-shadow: 0 0 15px rgba(255, 204, 0, 0.3);
+}
+
+.aggregator-tab.active.other {
+    background: rgba(162, 155, 254, 0.2);
+    border-color: var(--other-color);
+    box-shadow: 0 0 15px rgba(162, 155, 254, 0.3);
+}
+
+.aggregator-tab.active.bordur {
+    background: rgba(0, 184, 148, 0.2);
+    border-color: var(--bordur-color);
+    box-shadow: 0 0 15px rgba(0, 184, 148, 0.3);
+}
+
+.aggregator-tab .icon {
+    font-size: 20px;
+    display: block;
+    margin-bottom: 5px;
+}
+
+.aggregator-tab .name { font-size: 13px; }
+.aggregator-tab .commission { font-size: 10px; opacity: 0.7; margin-top: 3px; display: block;}
+
+/* Поля добавления дохода */
+.add-income-section {
+    display: grid;
+    grid-template-columns: 2fr 1fr 1fr;
+    gap: 10px;
+    align-items: end;
+}
+
+.add-income-section input {
+    background: rgba(255,255,255,0.1);
+    border: 1px solid rgba(255,255,255,0.2);
+    color: white;
+    padding: 12px;
+    font-size: 16px;
+}
+
+.add-income-section input::placeholder { color: rgba(255,255,255,0.5); }
+
+.add-income-section input:focus {
+    background: rgba(255,255,255,0.15);
+    border-color: var(--primary-color);
+}
+
+.add-income-section label {
+    color: rgba(255,255,255,0.8);
+    font-size: 12px;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+}
+
+.btn-add-income {
+    background: linear-gradient(135deg, #00B894 0%, #00a884 100%) !important;
+    padding: 12px 20px !important;
+    border-radius: 8px !important;
+    font-size: 14px !important;
+}
+
+.btn-add-income:hover {
+    transform: scale(1.02);
+    box-shadow: 0 5px 15px rgba(0, 184, 148, 0.4);
+}
+
+/* Текущий источник */
+.current-source {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    padding: 10px 15px;
+    background: rgba(255,255,255,0.1);
+    border-radius: 8px;
+    margin-top: 15px;
+    font-size: 14px;
+}
+
+.current-source .badge {
+    padding: 4px 10px;
+    border-radius: 20px;
+    font-size: 12px;
+    font-weight: bold;
+}
+
+.current-source .badge.yandex { background: var(--yandex-color); color: #333; }
+.current-source .badge.other { background: var(--other-color); color: white; }
+.current-source .badge.bordur { background: var(--bordur-color); color: white; }
+
+/* Статистика по агрегаторам */
+.aggregator-stats {
+    display: grid;
+    grid-template-columns: 1fr 1fr 1fr;
+    gap: 10px;
+    margin-top: 15px;
+    padding-top: 15px;
+    border-top: 1px solid var(--border-color);
+}
+
+.agg-stat {
+    padding: 10px;
+    border-radius: 8px;
+    text-align: center;
+}
+
+.agg-stat.yandex {
+    background: linear-gradient(135deg, rgba(255, 204, 0, 0.1) 0%, rgba(255, 204, 0, 0.2) 100%);
+    border: 1px solid rgba(255, 204, 0, 0.3);
+}
+
+.agg-stat.other {
+    background: linear-gradient(135deg, rgba(162, 155, 254, 0.1) 0%, rgba(162, 155, 254, 0.2) 100%);
+    border: 1px solid rgba(162, 155, 254, 0.3);
+}
+
+.agg-stat.bordur {
+    background: linear-gradient(135deg, rgba(0, 184, 148, 0.1) 0%, rgba(0, 184, 148, 0.2) 100%);
+    border: 1px solid rgba(0, 184, 148, 0.3);
+}
+
+.agg-stat .label { font-size: 11px; color: var(--text-muted); margin-bottom: 5px; }
+.agg-stat .value { font-size: 16px; font-weight: bold; }
+
+/* Дополнительные расходы */
+.expenses-group {
+    margin-top: 15px;
+    border-top: 2px solid var(--border-color);
+    padding-top: 15px;
+}
+
+.expenses-group h3 {
+    color: var(--danger-color);
+    font-size: 1.1em;
+}
+
+.btn-tips {
+    background-color: #28a745 !important;
+    width: auto !important;
+}
+
+.btn-clear-exp {
+    background-color: #6c757d !important;
+    width: auto !important;
+}
+
+/* AI Chat */
+#ai-chat { display: flex; flex-direction: column; margin-top: 20px; }
+
+#ai-messages {
+    overflow-y: auto; border: 1px solid var(--border-color);
+    border-radius: 6px; padding: 10px; background: #f5f5f5;
+    font-size: 14px; min-height: 150px; max-height: 200px; 
+    display: flex; flex-direction: column;
+}
+
+.ai-message { margin: 5px 0; padding: 8px 10px; border-radius: 6px; max-width: 90%; white-space: pre-wrap; }
+.ai-message.user { background: #007bff; color: white; align-self: flex-end; margin-left: auto; }
+.ai-message.bot { background: #e9ecef; color: #333; align-self: flex-start; }
+
+#ai-input { display: flex; margin-top: 5px; gap: 5px; }
+#ai-input input {
+    flex-grow: 1; padding: 10px; font-size: 16px;
+    border-radius: 4px; border: 1px solid var(--border-color);
+}
+#ai-input button {
+    padding: 10px 15px; border-radius: 4px; border: none;
+    background: var(--primary-color); color: white; font-weight: bold; cursor: pointer;
+    width: auto;
+}
+
+#ai-status { font-size: 12px; color: var(--text-muted); margin-top: 4px; }
+
+.suggestions { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 15px; }
+.suggestion-btn {
+    background: #e9ecef; border: 1px solid #ddd; border-radius: 20px;
+    padding: 8px 15px; font-size: 14px; cursor: pointer;
+    white-space: nowrap; color: #333; font-weight: normal;
+}
+.suggestion-btn:hover { background: #ddd; }
+
+/* Responsive */
+@media (max-width: 900px) {
+    body { flex-direction: column; padding: 10px; }
+    .sidebar { max-height: none; }
+    .form-group { grid-template-columns: 1fr; }
+    .aggregator-tabs { flex-direction: column; }
+    .add-income-section { grid-template-columns: 1fr; }
+}
+</style>
+</head>
+<body>
+
+<div class="main card">
+    <h1><i class="fas fa-car-side"></i> Помощник Таксиста</h1>
+
+    <!-- ===== СЕКЦИЯ АГРЕГАТОРОВ ===== -->
+    <div class="aggregator-section">
+        <h3><i class="fas fa-plus-circle"></i> Добавить заказ</h3>
+        
+        <!-- Табы агрегаторов -->
+        <div class="aggregator-tabs">
+            <div class="aggregator-tab active yandex" onclick="selectAggregator('yandex')" id="tab-yandex">
+                <span class="icon"><i class="fab fa-yandex"></i></span>
+                <span class="name">Яндекс Go</span>
+                <span class="commission">Ком: <span id="yandex-comm-display">26</span>%</span>
+            </div>
+            <div class="aggregator-tab other" onclick="selectAggregator('other')" id="tab-other">
+                <span class="icon"><i class="fas fa-taxi"></i></span>
+                <span class="name">Другой</span>
+                <span class="commission">Ком: <span id="other-comm-display">20</span>%</span>
+            </div>
+            <div class="aggregator-tab" onclick="selectAggregator('bordur')" id="tab-bordur">
+                <span class="icon">🚖</span>
+                <span class="name">От бордюра</span>
+                <span class="commission">Без комиссии</span>
+            </div>
+        </div>
+
+        <!-- Поля добавления -->
+        <div class="add-income-section">
+            <div>
+                <label for="addIncome"><i class="fas fa-ruble-sign"></i> Сумма заказа</label>
+                <input type="number" id="addIncome" min="0" step="1" placeholder="Введите сумму..." />
+            </div>
+            <div>
+                <label for="addDistance"><i class="fas fa-road"></i> Км (опц.)</label>
+                <input type="number" id="addDistance" min="0" step="0.1" placeholder="0.0" />
+            </div>
+            <div>
+                <label>&nbsp;</label>
+                <button class="btn-add-income" onclick="addIncome()">
+                    <i class="fas fa-plus"></i> Добавить
+                </button>
+            </div>
+        </div>
+
+        <!-- Текущий источник -->
+        <div class="current-source">
+            <span>Источник:</span>
+            <span class="badge yandex" id="current-source-badge">Яндекс Go</span>
+            <span style="margin-left:auto; opacity:0.7;">
+                Заказов сегодня: <b id="today-orders-count">0</b>
+            </span>
+        </div>
+    </div>
+
+    <!-- Накопленные данные -->
+    <div class="form-group">
+        <div>
+            <label for="revenue"><i class="fas fa-ruble-sign"></i> Общий доход (грязный)</label>
+            <input type="number" id="revenue" min="0" step="0.01" placeholder="0.00" />
+        </div>
+        <div>
+            <label for="distance"><i class="fas fa-road"></i> Общий пробег, км</label>
+            <input type="number" id="distance" min="0" step="0.1" placeholder="0.0" />
+        </div>
+    </div>
+
+    <div class="form-group">
+        <div>
+            <label for="yandexPercent"><i class="fab fa-yandex"></i> Комиссия Яндекса (+ парк), %</label>
+            <input type="number" id="yandexPercent" min="0" max="100" step="0.01" value="23" oninput="updateCommissionDisplay()" />
+            <input type="number" id="parkPercent" min="0" max="100" step="0.01" value="3" oninput="updateCommissionDisplay()" placeholder="Парк %" style="margin-top:5px" />
+        </div>
+        <div>
+            <label for="otherPercent"><i class="fas fa-taxi"></i> Комиссия "Другого", %</label>
+            <input type="number" id="otherPercent" min="0" max="100" step="0.01" value="20" oninput="updateCommissionDisplay()" />
+        </div>
+    </div>
+
+    <div class="form-group">
+        <div>
+            <label for="fuelConsumption"><i class="fas fa-gas-pump"></i> Расход топлива, л/100км</label>
+            <input type="number" id="fuelConsumption" min="0" step="0.1" value="9.5" />
+        </div>
+        <div>
+            <label for="fuelPrice"><i class="fas fa-tag"></i> Цена топлива, ₽/л</label>
+            <input type="number" id="fuelPrice" min="0" step="0.01" value="55.5" />
+        </div>
+    </div>
+
+    <!-- Статистика по агрегаторам -->
+    <div class="aggregator-stats">
+        <div class="agg-stat yandex">
+            <div class="label">Яндекс Go</div>
+            <div class="value" id="stat-yandex-today">0 ₽</div>
+        </div>
+        <div class="agg-stat other">
+            <div class="label">Другой</div>
+            <div class="value" id="stat-other-today">0 ₽</div>
+        </div>
+        <div class="agg-stat bordur">
+            <div class="label">Бордюр</div>
+            <div class="value" id="stat-bordur-today">0 ₽</div>
+        </div>
+    </div>
+
+    <!-- Дополнительные расходы -->
+    <div class="expenses-group">
+        <h3><i class="fas fa-wallet"></i> Расходы и чаевые</h3>
+        <div class="form-group">
+            <div>
+                <label for="expenseWash"><i class="fas fa-shower"></i> Мойка, ₽</label>
+                <input type="number" id="expenseWash" min="0" step="0.01" placeholder="0.00" />
+            </div>
+            <div>
+                <label for="expenseLunch"><i class="fas fa-utensils"></i> Обед, ₽</label>
+                <input type="number" id="expenseLunch" min="0" step="0.01" placeholder="0.00" />
+            </div>
+        </div>
+        <div class="form-group">
+            <div>
+                <label for="expenseCigs"><i class="fas fa-smoking"></i> Сигареты, ₽</label>
+                <input type="number" id="expenseCigs" min="0" step="0.01" placeholder="0.00" />
+            </div>
+            <div>
+                <label for="tips"><i class="fas fa-coins"></i> Чаевые, ₽</label>
+                <input type="number" id="tips" min="0" step="0.01" placeholder="0.00" />
+            </div>
+        </div>
+
+        <div style="display:flex; gap:10px; margin-top:10px;">
+            <button class="btn-tips" onclick="addTips()"><i class="fas fa-plus"></i> Добавить чаевые</button>
+            <button class="btn-clear-exp" onclick="clearExpenses()"><i class="fas fa-eraser"></i> Сброс расходов</button>
+        </div>
+    </div>
+
+    <div class="button-group" style="margin-top:20px;">
+        <button class="calc" onclick="saveShift()"><i class="fas fa-save"></i> Сохранить смену</button>
+        <button class="reset-day" onclick="resetToday()"><i class="fas fa-calendar-day"></i> Сбросить сегодня</button>
+    </div>
+    <button class="reset-all" onclick="clearAllData()"><i class="fas fa-trash-alt"></i> Удалить все данные</button>
+
+    <!-- КАЛЕНДАРЬ -->
+    <div class="card" style="margin-top: 20px; padding: 15px; border: 1px solid var(--border-color);">
+        <label><i class="fas fa-calendar"></i> Календарь (выберите день для удаления)</label>
+        <div style="display: flex; gap: 10px; margin-top: 10px;">
+            <input type="text" id="calendar" placeholder="Нажмите, чтобы выбрать дату" readonly style="flex: 1" />
+            <button class="reset-day" style="width: auto; padding: 0 20px;" onclick="resetSelectedDay()">
+                <i class="fas fa-trash-alt"></i> Удалить
+            </button>
+        </div>
+    </div>
+
+    <div id="result"></div>
+</div>
+
+<div class="sidebar card">
+    <h3><i class="fas fa-chart-line"></i> Статистика</h3>
+    <div id="quick-stats" class="quick-stats">
+        <div class="stat-card today"><div class="label">Сегодня</div><div class="value" id="stat-today">0 ₽</div></div>
+        <div class="stat-card week"><div class="label">7 дней</div><div class="value" id="stat-week">0 ₽</div></div>
+        <div class="stat-card month"><div class="label">Месяц</div><div class="value" id="stat-month">0 ₽</div></div>
+    </div>
+
+    <h3><i class="fas fa-history"></i> История</h3>
+    <div id="stats-container"><ul id="history" class="history-tree"></ul></div>
+
+    <h3><i class="fas fa-robot"></i> ИИ-помощник</h3>
+    <div id="ai-chat">
+        <div class="suggestions">
+            <button class="suggestion-btn" onclick="useSuggestion('Сколько я заработал за неделю?')">📊 За неделю</button>
+            <button class="suggestion-btn" onclick="useSuggestion('Сколько от бордюра?')">🚖 От бордюра</button>
+            <button class="suggestion-btn" onclick="useSuggestion('Сколько с Другого?')">🟣 Другой</button>
+            <button class="suggestion-btn" onclick="useSuggestion('Дай совет')">💡 Совет</button>
+        </div>
+        <div id="ai-messages"></div>
+        <div id="ai-input">
+            <input type="text" id="aiQuestion" placeholder="Задайте вопрос..." onkeypress="if(event.key==='Enter') askAI()" />
+            <button onclick="askAI()"><i class="fas fa-paper-plane"></i></button>
+        </div>
+        <div id="ai-status">Готов отвечать на вопросы</div>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/vanillajs-datepicker@1.3.4/dist/js/datepicker-full.min.js"></script>
+<script>
+// ===== ГЛОБАЛЬНЫЕ ПЕРЕМЕННЫЕ =====
+let picker = null;
+let currentAggregator = 'yandex'; // 'yandex', 'other', 'bordur'
+let todayOrders = { yandex: 0, other: 0, bordur: 0, yandexAmount: 0, otherAmount: 0, bordurAmount: 0 };
+
+// ===== РАБОТА С ДАННЫМИ =====
+function getData() {
+    const data = JSON.parse(localStorage.getItem("taxiData") || "{}");
+    if (!data.allShifts) data.allShifts = [];
+    if (!data.years) data.years = {};
+    return data;
+}
+
+function saveData(data) {
+    localStorage.setItem("taxiData", JSON.stringify(data));
+}
+
+function getTodayOrdersData() {
+    const saved = localStorage.getItem("todayOrders");
+    if (saved) {
+        const parsed = JSON.parse(saved);
+        const today = new Date().toDateString();
+        if (parsed.date === today) {
+            return parsed;
+        }
+    }
+    return { date: new Date().toDateString(), yandex: 0, other: 0, bordur: 0, yandexAmount: 0, otherAmount: 0, bordurAmount: 0 };
+}
+
+function saveTodayOrdersData() {
+    todayOrders.date = new Date().toDateString();
+    localStorage.setItem("todayOrders", JSON.stringify(todayOrders));
+}
+
+// ===== АГРЕГАТОР =====
+function selectAggregator(type) {
+    currentAggregator = type;
+    
+    // Обновляем табы
+    document.getElementById('tab-yandex').classList.remove('active');
+    document.getElementById('tab-other').classList.remove('active');
+    document.getElementById('tab-bordur').classList.remove('active');
+    document.getElementById('tab-' + type).classList.add('active');
+    
+    // Обновляем бейдж
+    const badge = document.getElementById('current-source-badge');
+    badge.className = 'badge ' + type;
+    
+    if (type === 'yandex') badge.textContent = 'Яндекс Go';
+    else if (type === 'other') badge.textContent = 'Другой';
+    else badge.textContent = 'От бордюра';
+    
+    document.getElementById('addIncome').focus();
+}
+
+function updateCommissionDisplay() {
+    const yandex = parseFloat(document.getElementById('yandexPercent').value) || 0;
+    const park = parseFloat(document.getElementById('parkPercent').value) || 0;
+    const other = parseFloat(document.getElementById('otherPercent').value) || 0;
+    
+    document.getElementById('yandex-comm-display').textContent = (yandex + park).toFixed(0);
+    document.getElementById('other-comm-display').textContent = other.toFixed(0);
+}
+
+// ===== ДОБАВЛЕНИЕ ДОХОДА =====
+function addIncome() {
+    const incomeInput = document.getElementById('addIncome');
+    const distanceInput = document.getElementById('addDistance');
+    
+    const income = parseFloat(incomeInput.value) || 0;
+    const distance = parseFloat(distanceInput.value) || 0;
+    
+    if (income <= 0) {
+        alert('Введите сумму заказа!');
+        incomeInput.focus();
+        return;
+    }
+    
+    // Получаем текущие значения
+    const currentRevenue = parseFloat(document.getElementById('revenue').value) || 0;
+    const currentDistance = parseFloat(document.getElementById('distance').value) || 0;
+    
+    let commissionInfo = '';
+    
+    if (currentAggregator === 'yandex') {
+        const yandexPct = parseFloat(document.getElementById('yandexPercent').value) || 0;
+        const parkPct = parseFloat(document.getElementById('parkPercent').value) || 0;
+        const totalCommission = (income * (yandexPct + parkPct)) / 100;
+        commissionInfo = ` (ком: -${totalCommission.toFixed(0)}₽)`;
+        todayOrders.yandex++;
+        todayOrders.yandexAmount += income;
+        
+    } else if (currentAggregator === 'other') {
+        const otherPct = parseFloat(document.getElementById('otherPercent').value) || 0;
+        const totalCommission = (income * otherPct) / 100;
+        commissionInfo = ` (ком: -${totalCommission.toFixed(0)}₽)`;
+        todayOrders.other++;
+        todayOrders.otherAmount += income;
+        
+    } else {
+        // Бордюр - без комиссии
+        todayOrders.bordur++;
+        todayOrders.bordurAmount += income;
+    }
+    
+    document.getElementById('revenue').value = (currentRevenue + income).toFixed(2);
+    if (distance > 0) {
+        document.getElementById('distance').value = (currentDistance + distance).toFixed(1);
+    }
+    
+    saveTodayOrdersData();
+    updateTodayOrdersDisplay();
+    
+    incomeInput.value = '';
+    distanceInput.value = '';
+    
+    calculateLive();
+    
+    const sourceIcon = currentAggregator === 'yandex' ? '🟡' : (currentAggregator === 'other' ? '🟣' : '🚖');
+    addAIMessage(`${sourceIcon} +${income.toFixed(0)}₽${commissionInfo}`, 'bot');
+    
+    incomeInput.focus();
+}
+
+function updateTodayOrdersDisplay() {
+    const totalOrders = todayOrders.yandex + todayOrders.other + todayOrders.bordur;
+    document.getElementById('today-orders-count').textContent = totalOrders;
+    document.getElementById('stat-yandex-today').textContent = `${todayOrders.yandexAmount.toFixed(0)} ₽`;
+    document.getElementById('stat-other-today').textContent = `${todayOrders.otherAmount.toFixed(0)} ₽`;
+    document.getElementById('stat-bordur-today').textContent = `${todayOrders.bordurAmount.toFixed(0)} ₽`;
+}
+
+// ===== РАСХОДЫ И ЧАЕВЫЕ =====
+function addTips() {
+    const tipsInput = document.getElementById("tips");
+    let currentTips = parseFloat(tipsInput.value) || 0;
+    let addAmount = prompt("Введите сумму чаевых (₽):", "100");
+    if (addAmount === null) return;
+    addAmount = parseFloat(addAmount);
+    if (isNaN(addAmount) || addAmount <= 0) {
+        alert("Введите корректную сумму.");
+        return;
+    }
+    tipsInput.value = (currentTips + addAmount).toFixed(2);
+    calculateLive();
+    addAIMessage(`💰 Чаевые: +${addAmount.toFixed(0)}₽`, "bot");
+}
+
+function clearExpenses() {
+    ["expenseWash", "expenseLunch", "expenseCigs", "tips"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    calculateLive();
+}
+
+// ===== LIVE РАСЧЁТ =====
+function calculateLive() {
+    const revenue = parseFloat(document.getElementById("revenue").value) || 0;
+    
+    const yandexPercent = parseFloat(document.getElementById("yandexPercent").value) || 0;
+    const parkPercent = parseFloat(document.getElementById("parkPercent").value) || 0;
+    const otherPercent = parseFloat(document.getElementById("otherPercent").value) || 0;
+    
+    const distance = parseFloat(document.getElementById("distance").value) || 0;
+    const fuelConsumption = parseFloat(document.getElementById("fuelConsumption").value) || 0;
+    const fuelPrice = parseFloat(document.getElementById("fuelPrice").value) || 0;
+
+    const wash = parseFloat(document.getElementById("expenseWash").value) || 0;
+    const lunch = parseFloat(document.getElementById("expenseLunch").value) || 0;
+    const cigs = parseFloat(document.getElementById("expenseCigs").value) || 0;
+    const tips = parseFloat(document.getElementById("tips").value) || 0;
+
+    // Считаем комиссии
+    const yandexRev = todayOrders.yandexAmount;
+    const otherRev = todayOrders.otherAmount;
+    
+    const commYandex = (yandexRev * (yandexPercent + parkPercent)) / 100;
+    const commOther = (otherRev * otherPercent) / 100;
+    
+    const fuelUsed = (distance * fuelConsumption) / 100;
+    const fuelCost = fuelUsed * fuelPrice;
+
+    const totalExpenses = wash + lunch + cigs;
+    const totalCommissions = commYandex + commOther;
+    const netIncome = revenue - totalCommissions - fuelCost - totalExpenses + tips;
+
+    const resultDiv = document.getElementById("result");
+
+    if (revenue > 0 || distance > 0 || totalExpenses > 0 || tips > 0) {
+        resultDiv.style.display = "block";
+        resultDiv.innerHTML = `
+            <div class="result-card">
+                <h4><i class="fas fa-calculator"></i> Итоги смены (Live)</h4>
+                <div class="result-item"><span>🟡 Яндекс:</span> <b>${todayOrders.yandexAmount.toFixed(0)} ₽</b></div>
+                <div class="result-item"><span>🟣 Другой:</span> <b>${todayOrders.otherAmount.toFixed(0)} ₽</b></div>
+                <div class="result-item"><span>🚖 Бордюр:</span> <b>${todayOrders.bordurAmount.toFixed(0)} ₽</b></div>
+                <hr>
+                <div class="result-item"><span>Грязный доход:</span> <b>${revenue.toFixed(2)} ₽</b></div>
+                <div class="result-item"><span>Комиссии:</span> <b>-${totalCommissions.toFixed(2)} ₽</b></div>
+                <div class="result-item"><span>Топливо (${distance.toFixed(1)} км):</span> <b>-${fuelCost.toFixed(2)} ₽</b></div>
+                <div class="result-item"><span>Расходы:</span> <b>-${totalExpenses.toFixed(2)} ₽</b></div>
+                <div class="result-item"><span>Чаевые:</span> <b style="color:var(--success-color)">+${tips.toFixed(2)} ₽</b></div>
+                <div class="result-item total">
+                    <span>Чистый доход:</span>
+                    <b style="color:${netIncome >= 0 ? "var(--success-color)" : "var(--danger-color)"}">${netIncome.toFixed(2)} ₽</b>
+                </div>
+            </div>`;
+    } else {
+        resultDiv.style.display = "none";
+    }
+}
+
+// ===== СОХРАНЕНИЕ СМЕНЫ =====
+function saveShift() {
+    const revenue = parseFloat(document.getElementById("revenue").value) || 0;
+    if (revenue <= 0) {
+        alert("Добавьте хотя бы один заказ!");
+        return;
+    }
+
+    const yandexPercent = parseFloat(document.getElementById("yandexPercent").value) || 0;
+    const parkPercent = parseFloat(document.getElementById("parkPercent").value) || 0;
+    const otherPercent = parseFloat(document.getElementById("otherPercent").value) || 0;
+    
+    const distance = parseFloat(document.getElementById("distance").value) || 0;
+    const fuelConsumption = parseFloat(document.getElementById("fuelConsumption").value) || 0;
+    const fuelPrice = parseFloat(document.getElementById("fuelPrice").value) || 0;
+
+    const wash = parseFloat(document.getElementById("expenseWash").value) || 0;
+    const lunch = parseFloat(document.getElementById("expenseLunch").value) || 0;
+    const cigs = parseFloat(document.getElementById("expenseCigs").value) || 0;
+    const tips = parseFloat(document.getElementById("tips").value) || 0;
+
+    const commYandex = (todayOrders.yandexAmount * (yandexPercent + parkPercent)) / 100;
+    const commOther = (todayOrders.otherAmount * otherPercent) / 100;
+    
+    const fuelUsed = (distance * fuelConsumption) / 100;
+    const fuelCost = fuelUsed * fuelPrice;
+
+    const totalExpenses = wash + lunch + cigs;
+    const netIncome = revenue - commYandex - commOther - fuelCost - totalExpenses + tips;
+
+    const shift = {
+        date: new Date().toISOString(),
+        revenue: revenue,
+        distance: distance,
+        yandex: commYandex,
+        other: commOther,
+        fuel: fuelCost,
+        wash: wash,
+        lunch: lunch,
+        cigs: cigs,
+        tips: tips,
+        net: netIncome,
+        yandexOrders: todayOrders.yandex,
+        yandexAmount: todayOrders.yandexAmount,
+        otherOrders: todayOrders.other,
+        otherAmount: todayOrders.otherAmount,
+        bordurOrders: todayOrders.bordur,
+        bordurAmount: todayOrders.bordurAmount
+    };
+
+    const data = getData();
+    data.allShifts.push(shift);
+
+    const now = new Date();
+    const year = now.getFullYear();
+    const month = now.toLocaleString("ru-RU", { month: "long" }).toLowerCase();
+    const day = now.getDate();
+
+    if (!data.years[year]) data.years[year] = {};
+    if (!data.years[year][month]) data.years[year][month] = {};
+    if (!data.years[year][month][day]) data.years[year][month][day] = [];
+    data.years[year][month][day].push(shift);
+
+    saveData(data);
+
+    // Очистка
+    ["revenue", "distance", "expenseWash", "expenseLunch", "expenseCigs", "tips"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.value = "";
+    });
+    document.getElementById("result").style.display = "none";
+    
+    todayOrders = { yandex: 0, other: 0, bordur: 0, yandexAmount: 0, otherAmount: 0, bordurAmount: 0 };
+    saveTodayOrdersData();
+    updateTodayOrdersDisplay();
+
+    updateStats();
+    updateHistoryTree();
+    if (picker) picker.update();
+
+    addAIMessage(`✅ Смена сохранена! Чистыми: ${netIncome.toFixed(0)}₽`, "bot");
+}
+
+// ===== СТАТИСТИКА =====
+function updateStats() {
+    const data = getData();
+    const now = new Date();
+    const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    let todayNet = 0, weekNet = 0, monthNet = 0;
+
+    data.allShifts.forEach(shift => {
+        const shiftDate = new Date(shift.date);
+        if (shiftDate >= todayStart) todayNet += shift.net;
+        if (shiftDate >= weekAgo) weekNet += shift.net;
+        if (shiftDate >= monthStart) monthNet += shift.net;
+    });
+
+    document.getElementById("stat-today").textContent = `${todayNet.toFixed(0)} ₽`;
+    document.getElementById("stat-week").textContent = `${weekNet.toFixed(0)} ₽`;
+    document.getElementById("stat-month").textContent = `${monthNet.toFixed(0)} ₽`;
+}
+
+// ===== ИСТОРИЯ =====
+function updateHistoryTree() {
+    const data = getData();
+    const historyUl = document.getElementById("history");
+    historyUl.innerHTML = "";
+
+    const years = Object.keys(data.years);
+    if (years.length === 0) {
+        historyUl.innerHTML = '<li style="padding:10px;color:var(--text-muted)">Нет сохранённых смен.</li>';
+        return;
+    }
+
+    years.sort((a, b) => b - a).forEach(y => {
+        const yLi = document.createElement("li");
+        const yDiv = createFolder(`<i class="far fa-calendar"></i> ${y}`);
+        const mUl = document.createElement("ul");
+
+        yDiv.addEventListener("click", function(e) {
+            e.stopPropagation();
+            showYearStats(y);
+            this.classList.toggle("open");
+            mUl.style.display = this.classList.contains("open") ? "block" : "none";
+        });
+
+        const monthOrder = ["январь", "февраль", "март", "апрель", "май", "июнь",
+                           "июль", "август", "сентябрь", "октябрь", "ноябрь", "декабрь"];
+
+        const sortedMonths = Object.keys(data.years[y]).sort((a, b) => {
+            return monthOrder.indexOf(b.toLowerCase()) - monthOrder.indexOf(a.toLowerCase());
+        });
+
+        sortedMonths.forEach(m => {
+            const mLi = document.createElement("li");
+            const mDiv = createFolder(`<i class="far fa-folder"></i> ${m}`);
+            const dUl = document.createElement("ul");
+
+            mDiv.addEventListener("click", function(e) {
+                e.stopPropagation();
+                showMonthStats(y, m);
+                this.classList.toggle("open");
+                dUl.style.display = this.classList.contains("open") ? "block" : "none";
+            });
+
+            Object.keys(data.years[y][m]).sort((a, b) => b - a).forEach(d => {
+                const dLi = document.createElement("li");
+                dLi.className = "day-item";
+
+                const dayShifts = data.years[y][m][d];
+                const dayTotal = dayShifts.reduce((sum, s) => sum + s.net, 0);
+
+                const span = document.createElement("span");
+                span.innerHTML = `<i class="far fa-file-alt"></i> ${d} число (${dayTotal.toFixed(0)}₽)`;
+                span.addEventListener("click", () => showDayStats(y, m, d));
+
+                const delBtn = document.createElement("button");
+                delBtn.className = "delete-btn";
+                delBtn.innerHTML = '<i class="fas fa-trash-alt"></i>';
+                delBtn.addEventListener("click", (e) => deleteDay(y, m, d, e));
+
+                dLi.appendChild(span);
+                dLi.appendChild(delBtn);
+                dUl.appendChild(dLi);
+            });
+
+            mLi.appendChild(mDiv);
+            mLi.appendChild(dUl);
+            mUl.appendChild(mLi);
+        });
+
+        yLi.appendChild(yDiv);
+        yLi.appendChild(mUl);
+        historyUl.appendChild(yLi);
+    });
+}
+
+function createFolder(html) {
+    const div = document.createElement("div");
+    div.className = "folder";
+    div.innerHTML = `<span>${html}</span> <i class="fas fa-chevron-right chevron"></i>`;
+    return div;
+}
+
+function showYearStats(yearStr) {
+    const year = parseInt(yearStr, 10);
+    const data = getData();
+
+    let totalRevenue = 0, totalNet = 0, totalTips = 0, count = 0;
+    let yandex = 0, other = 0, bordur = 0;
+
+    data.allShifts.forEach(s => {
+        if (new Date(s.date).getFullYear() === year) {
+            totalRevenue += s.revenue;
+            totalNet += s.net;
+            totalTips += s.tips || 0;
+            yandex += s.yandexAmount || 0;
+            other += s.otherAmount || 0;
+            bordur += s.bordurAmount || 0;
+            count++;
+        }
+    });
+
+    const resultDiv = document.getElementById("result");
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = `
+        <div class="result-card summary-card">
+            <h4><i class="far fa-calendar-alt"></i> Итоги за ${year} год</h4>
+            <div class="summary-main-net">${totalNet.toFixed(0)} ₽</div>
+            <div style="margin-bottom:10px; font-size:0.9rem; color:#ced4da;">Чистый доход | Смен: ${count}</div>
+            <div class="result-item"><span>🟡 Яндекс:</span> <b>${yandex.toFixed(0)} ₽</b></div>
+            <div class="result-item"><span>🟣 Другой:</span> <b>${other.toFixed(0)} ₽</b></div>
+            <div class="result-item"><span>🚖 Бордюр:</span> <b>${bordur.toFixed(0)} ₽</b></div>
+            <div class="result-item"><span>Чаевые:</span> <b>+${totalTips.toFixed(0)} ₽</b></div>
+        </div>`;
+    resultDiv.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function showMonthStats(yearStr, monthStr) {
+    const year = parseInt(yearStr, 10);
+    const data = getData();
+
+    let totalRevenue = 0, totalNet = 0, totalTips = 0, count = 0;
+    let yandex = 0, other = 0, bordur = 0;
+
+    data.allShifts.forEach(s => {
+        const d = new Date(s.date);
+        if (d.getFullYear() === year && d.toLocaleString("ru-RU", { month: "long" }) === monthStr) {
+            totalRevenue += s.revenue;
+            totalNet += s.net;
+            totalTips += s.tips || 0;
+            yandex += s.yandexAmount || 0;
+            other += s.otherAmount || 0;
+            bordur += s.bordurAmount || 0;
+            count++;
+        }
+    });
+
+    const resultDiv = document.getElementById("result");
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = `
+        <div class="result-card summary-card">
+            <h4><i class="far fa-calendar-alt"></i> Итоги за ${monthStr} ${year}</h4>
+            <div class="summary-main-net">${totalNet.toFixed(0)} ₽</div>
+            <div class="result-item"><span>🟡 Яндекс:</span> <b>${yandex.toFixed(0)} ₽</b></div>
+            <div class="result-item"><span>🟣 Другой:</span> <b>${other.toFixed(0)} ₽</b></div>
+            <div class="result-item"><span>🚖 Бордюр:</span> <b>${bordur.toFixed(0)} ₽</b></div>
+        </div>`;
+    resultDiv.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+function showDayStats(y, m, d) {
+    const data = getData();
+    const shifts = data.years[y]?.[m]?.[d];
+    if (!shifts || shifts.length === 0) return;
+
+    let totalRevenue = 0, totalNet = 0, totalFuel = 0;
+    let yandex = 0, other = 0, bordur = 0;
+
+    shifts.forEach(s => {
+        totalRevenue += s.revenue;
+        totalNet += s.net;
+        totalFuel += s.fuel;
+        yandex += s.yandexAmount || 0;
+        other += s.otherAmount || 0;
+        bordur += s.bordurAmount || 0;
+    });
+
+    const resultDiv = document.getElementById("result");
+    resultDiv.style.display = "block";
+    resultDiv.innerHTML = `
+        <div class="result-card">
+            <h4><i class="fas fa-calendar-check"></i> ${d} ${m} ${y}</h4>
+            <div class="result-item total">Чистый: <b>${totalNet.toFixed(0)} ₽</b></div>
+            <div class="result-item">🟡 Яндекс: <b>${yandex.toFixed(0)} ₽</b></div>
+            <div class="result-item">🟣 Другой: <b>${other.toFixed(0)} ₽</b></div>
+            <div class="result-item">🚖 Бордюр: <b>${bordur.toFixed(0)} ₽</b></div>
+            <div class="result-item">Топливо: <b>-${totalFuel.toFixed(0)} ₽</b></div>
+        </div>`;
+    resultDiv.scrollIntoView({ behavior: "smooth", block: "start" });
+}
+
+// ===== УДАЛЕНИЕ =====
+function deleteDay(y, m, d, event) {
+    if (event) event.stopPropagation();
+    if (!confirm(`Удалить все смены за ${d} ${m} ${y}?`)) return;
+
+    const data = getData();
+
+    if (data.years[y]?.[m]) {
+        delete data.years[y][m][d];
+        if (Object.keys(data.years[y][m]).length === 0) delete data.years[y][m];
+        if (Object.keys(data.years[y]).length === 0) delete data.years[y];
+    }
+
+    data.allShifts = data.allShifts.filter(s => {
+        const dt = new Date(s.date);
+        return !(dt.getFullYear() == y && dt.toLocaleString("ru-RU", { month: "long" }) == m && dt.getDate() == parseInt(d));
+    });
+
+    saveData(data);
+    updateStats();
+    updateHistoryTree();
+    if (picker) picker.update();
+    document.getElementById("result").style.display = "none";
+}
+
+function resetToday() {
+    const now = new Date();
+    deleteDay(now.getFullYear(), now.toLocaleString("ru-RU", { month: "long" }).toLowerCase(), now.getDate());
+    
+    todayOrders = { yandex: 0, other: 0, bordur: 0, yandexAmount: 0, otherAmount: 0, bordurAmount: 0 };
+    saveTodayOrdersData();
+    updateTodayOrdersDisplay();
+    ["revenue", "distance"].forEach(id => document.getElementById(id).value = "");
+    calculateLive();
+}
+
+function resetSelectedDay() {
+    const val = document.getElementById("calendar").value;
+    if (!val) { alert("Выберите дату"); return; }
+    const parts = val.split("-");
+    deleteDay(parseInt(parts[0]), new Date(parseInt(parts[0]), parseInt(parts[1])-1).toLocaleString("ru-RU", { month: "long" }).toLowerCase(), parseInt(parts[2]));
+}
+
+function clearAllData() {
+    if (confirm("Удалить ВСЕ данные?")) {
+        localStorage.removeItem("taxiData");
+        localStorage.removeItem("todayOrders");
+        location.reload();
+    }
+}
+
+// ===== AI ПОМОЩНИК =====
+function addAIMessage(text, type) {
+    const messagesDiv = document.getElementById("ai-messages");
+    const messageDiv = document.createElement("div");
+    messageDiv.className = `ai-message ${type}`;
+    messageDiv.textContent = text;
+    messagesDiv.appendChild(messageDiv);
+    messagesDiv.scrollTop = messagesDiv.scrollHeight;
+}
+
+function useSuggestion(text) {
+    document.getElementById("aiQuestion").value = text;
+    askAI();
+}
+
+function askAI() {
+    const input = document.getElementById("aiQuestion");
+    const question = input.value.trim();
+    if (!question) return;
+
+    addAIMessage(question, "user");
+    input.value = "";
+    document.getElementById("ai-status").textContent = "Думаю...";
+
+    setTimeout(() => {
+        const answer = generateAIAnswer(question);
+        addAIMessage(answer, "bot");
+        document.getElementById("ai-status").textContent = "Готов";
+    }, 500);
+}
+
+function generateAIAnswer(question) {
+    const data = getData();
+    const now = new Date();
+    const weekAgo = new Date(now.getTime() - 7 * 24 * 60 * 60 * 1000);
+    const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+
+    const q = question.toLowerCase();
+
+    let weekNet = 0, yandex = 0, other = 0, bordur = 0;
+
+    data.allShifts.forEach(shift => {
+        const shiftDate = new Date(shift.date);
+        if (shiftDate >= weekAgo) {
+            weekNet += shift.net;
+            yandex += shift.yandexAmount || 0;
+            other += shift.otherAmount || 0;
+            bordur += shift.bordurAmount || 0;
+        }
+    });
+
+    if (q.includes("недел") || q.includes("7 дней")) {
+        return `📊 За 7 дней чистыми: ${weekNet.toFixed(0)}₽\n🟡 Яндекс: ${yandex.toFixed(0)}₽\n🟣 Другой: ${other.toFixed(0)}₽\n🚖 Бордюр: ${bordur.toFixed(0)}₽`;
+    }
+    
+    if (q.includes("другой") || q.includes("другого")) {
+        return `🟣 По "Другому" агрегатору за неделю: ${other.toFixed(0)}₽`;
+    }
+
+    if (q.includes("привет")) return "👋 Привет! Я готов считать!";
+
+    return "Спросите: Сколько за неделю? Сколько с Другого?";
+}
+
+// ===== ИНИЦИАЛИЗАЦИЯ =====
+document.addEventListener("DOMContentLoaded", function() {
+    const savedTodayOrders = getTodayOrdersData();
+    todayOrders = savedTodayOrders;
+    updateTodayOrdersDisplay();
+    updateCommissionDisplay();
+    
+    const calendarInput = document.getElementById("calendar");
+    if (calendarInput) {
+        picker = new Datepicker(calendarInput, {
+            autohide: true,
+            format: "yyyy-mm-dd",
+            todayHighlight: true,
+            beforeShowDay: function(date) {
+                const data = getData();
+                const y = date.getFullYear();
+                const m = date.toLocaleString("ru-RU", { month: "long" }).toLowerCase();
+                const d = date.getDate();
+                if (data.years[y]?.[m]?.[d]?.length > 0) return { classes: "working-day" };
+                return {};
+            }
+        });
+    }
+
+    ["revenue", "distance", "yandexPercent", "parkPercent", "otherPercent", "fuelConsumption", 
+     "fuelPrice", "expenseWash", "expenseLunch", "expenseCigs", "tips"].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.addEventListener("input", calculateLive);
+    });
+
+    document.getElementById("addIncome").addEventListener("keypress", function(e) {
+        if (e.key === "Enter") addIncome();
+    });
+
+    updateStats();
+    updateHistoryTree();
+    calculateLive();
+
+    addAIMessage("👋 Выберите источник (Яндекс, Другой, Бордюр) и вводите заказы!", "bot");
+});
+</script>
+</body>
+</html>
